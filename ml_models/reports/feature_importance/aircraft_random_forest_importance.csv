@@ -1,0 +1,11 @@
+feature,importance
+vibration_mm_s,0.34801777748505425
+operating_hours,0.26196050327823345
+system_pressure_bar,0.14038212005101283
+component_temperature_c,0.1403201901392179
+oil_pressure_psi,0.04999558087183007
+exhaust_gas_temperature_c,0.04744433127303109
+fuel_flow_kg_s,0.009427910486496154
+engine_core_speed_rpm,0.001444282394151559
+speed_kmh,0.000701719148718134
+operating_load,0.00030558487225460564

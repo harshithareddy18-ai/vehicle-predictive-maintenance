@@ -1,0 +1,4 @@
+vehicle_type_id,name,description
+VT-AIR,Aircraft,Fixed-wing turbofan aircraft
+VT-TRK,Truck,Heavy-duty commercial truck
+VT-EV,Electric Vehicle,Battery-electric road vehicle

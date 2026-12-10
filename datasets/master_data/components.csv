@@ -1,0 +1,37 @@
+component_id,vehicle_id,component_name,status,installation_date
+AIRCRAFT-001-C1,AIRCRAFT-001,Turbofan,active,2023-01-15
+AIRCRAFT-002-C2,AIRCRAFT-002,Turbofan,active,2023-01-15
+AIRCRAFT-003-C3,AIRCRAFT-003,Turbofan,active,2023-01-15
+AIRCRAFT-004-C1,AIRCRAFT-004,Turbofan,active,2023-01-15
+AIRCRAFT-005-C2,AIRCRAFT-005,Turbofan,active,2023-01-15
+AIRCRAFT-006-C3,AIRCRAFT-006,Turbofan,active,2023-01-15
+AIRCRAFT-007-C1,AIRCRAFT-007,Turbofan,active,2023-01-15
+AIRCRAFT-008-C2,AIRCRAFT-008,Turbofan,active,2023-01-15
+AIRCRAFT-009-C3,AIRCRAFT-009,Turbofan,active,2023-01-15
+AIRCRAFT-010-C1,AIRCRAFT-010,Turbofan,active,2023-01-15
+AIRCRAFT-011-C2,AIRCRAFT-011,Turbofan,active,2023-01-15
+AIRCRAFT-012-C3,AIRCRAFT-012,Turbofan,active,2023-01-15
+TRUCK-001-C1,TRUCK-001,Heavy Truck,active,2023-01-15
+TRUCK-002-C2,TRUCK-002,Heavy Truck,active,2023-01-15
+TRUCK-003-C3,TRUCK-003,Heavy Truck,active,2023-01-15
+TRUCK-004-C1,TRUCK-004,Heavy Truck,active,2023-01-15
+TRUCK-005-C2,TRUCK-005,Heavy Truck,active,2023-01-15
+TRUCK-006-C3,TRUCK-006,Heavy Truck,active,2023-01-15
+TRUCK-007-C1,TRUCK-007,Heavy Truck,active,2023-01-15
+TRUCK-008-C2,TRUCK-008,Heavy Truck,active,2023-01-15
+TRUCK-009-C3,TRUCK-009,Heavy Truck,active,2023-01-15
+TRUCK-010-C1,TRUCK-010,Heavy Truck,active,2023-01-15
+TRUCK-011-C2,TRUCK-011,Heavy Truck,active,2023-01-15
+TRUCK-012-C3,TRUCK-012,Heavy Truck,active,2023-01-15
+EV-001-C1,EV-001,Electric Vehicle,active,2023-01-15
+EV-002-C2,EV-002,Electric Vehicle,active,2023-01-15
+EV-003-C3,EV-003,Electric Vehicle,active,2023-01-15
+EV-004-C1,EV-004,Electric Vehicle,active,2023-01-15
+EV-005-C2,EV-005,Electric Vehicle,active,2023-01-15
+EV-006-C3,EV-006,Electric Vehicle,active,2023-01-15
+EV-007-C1,EV-007,Electric Vehicle,active,2023-01-15
+EV-008-C2,EV-008,Electric Vehicle,active,2023-01-15
+EV-009-C3,EV-009,Electric Vehicle,active,2023-01-15
+EV-010-C1,EV-010,Electric Vehicle,active,2023-01-15
+EV-011-C2,EV-011,Electric Vehicle,active,2023-01-15
+EV-012-C3,EV-012,Electric Vehicle,active,2023-01-15

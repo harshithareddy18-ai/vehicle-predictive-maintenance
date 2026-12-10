@@ -1,0 +1,22 @@
+# Python environments
+venv/
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets: never commit real credentials (.env.example is committed)
+.env
+
+# OS / editor
+.DS_Store
+
+# Notebooks and logs
+.ipynb_checkpoints/
+*.log
+
+# Uploaded telemetry files and database backups (contain user data)
+storage/
+backups/

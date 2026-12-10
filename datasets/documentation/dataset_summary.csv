@@ -1,0 +1,4 @@
+domain,rows,vehicles,columns,positive_failure_labels,anomaly_labels
+aircraft,3000,12,18,206,281
+truck,3000,12,18,206,294
+ev,3000,12,19,207,278

@@ -1,0 +1,11 @@
+feature,importance
+air_leak_rate_l_min,0.4589788
+vibration_mm_s,0.23130868
+brake_pressure_bar,0.18183558
+operating_hours,0.09698661
+system_pressure_bar,0.017509513
+component_temperature_c,0.011929851
+speed_kmh,0.0008032697
+operating_load,0.00057052117
+engine_rpm,7.711394e-05
+fuel_rate_l_100km,0.0

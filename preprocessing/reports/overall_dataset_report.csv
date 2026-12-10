@@ -1,0 +1,4 @@
+Dataset,Records,Columns,Vehicles,Missing Values,Duplicate Rows,Failure Records,Anomaly Records,Invalid Vehicle IDs,Invalid Component IDs,Invalid Timestamps
+Aircraft,3000,18,12,0,0,206,281,0,0,0
+Truck,3000,18,12,0,0,206,294,0,0,0
+EV,3000,19,12,0,0,207,278,0,0,0

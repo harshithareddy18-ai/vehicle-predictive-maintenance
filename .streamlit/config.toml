@@ -1,0 +1,40 @@
+[server]
+# Matches the backend's default UPLOAD_MAX_BYTES (5 MiB); the backend enforces its own limit.
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false
+
+# ------------------------------------------------------------------
+# Dark design system. Native Streamlit widgets (inputs, selects, file
+# uploader, dataframes, expanders, alerts, dialogs, tabs) take their colours
+# from here, so nothing renders white. Tokens mirror dashboard/theme.py.
+# ------------------------------------------------------------------
+[theme]
+base = "dark"
+primaryColor = "#38BDF8"
+backgroundColor = "#090D18"
+secondaryBackgroundColor = "#141D2D"
+textColor = "#F8FAFC"
+linkColor = "#38BDF8"
+borderColor = "#263449"
+showWidgetBorder = true
+baseRadius = "10px"
+buttonRadius = "8px"
+codeBackgroundColor = "#0F1726"
+dataframeBorderColor = "#263449"
+dataframeHeaderBackgroundColor = "#1A2638"
+dataframeHeaderTextColor = "#CBD5E1"
+redColor = "#EF4444"
+orangeColor = "#F59E0B"
+yellowColor = "#FACC15"
+greenColor = "#22C55E"
+blueColor = "#38BDF8"
+violetColor = "#6366F1"
+grayColor = "#94A3B8"
+chartCategoricalColors = ["#38BDF8", "#6366F1", "#22C55E", "#F59E0B", "#EF4444", "#A78BFA", "#2DD4BF", "#F472B6"]
+
+[theme.sidebar]
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#141D2D"
+borderColor = "#1E293B"

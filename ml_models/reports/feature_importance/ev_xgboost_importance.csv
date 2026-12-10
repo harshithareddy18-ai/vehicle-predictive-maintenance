@@ -1,0 +1,12 @@
+feature,importance
+vibration_mm_s,0.42977613
+state_of_health_pct,0.2502088
+operating_hours,0.23574877
+component_temperature_c,0.033728443
+system_pressure_bar,0.020263726
+motor_rpm,0.0077417674
+state_of_charge_pct,0.0061875694
+battery_voltage_v,0.006138445
+operating_load,0.0054040044
+charge_current_a,0.0040548206
+speed_kmh,0.0007476333

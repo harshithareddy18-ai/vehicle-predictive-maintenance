@@ -1,0 +1,35 @@
+# Vehicle Predictive Maintenance System - Python 3.11
+#
+# Versions are pinned to the set the six saved models in
+# ml_models/saved_models/ were verified with (loaded without warnings).
+# Do NOT upgrade scikit-learn, xgboost, numpy or joblib independently:
+# pickled models can fail to load or behave differently across versions.
+
+# --- ML inference (must match the saved .joblib artifacts) ---
+scikit-learn==1.9.1
+xgboost==3.2.0
+numpy==2.4.6
+joblib==1.6.0
+pandas==3.1.1
+
+# --- Backend API ---
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+python-multipart==0.0.34   # CSV file uploads (multipart/form-data)
+
+# --- Databases ---
+sqlalchemy==2.1.9
+psycopg[binary]==3.3.9
+pymongo==4.20.1
+
+# --- Dashboard and reports ---
+streamlit==1.67.0
+plotly==7.1.0
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# --- Tests ---
+pytest==9.2.0
+httpx==0.28.1

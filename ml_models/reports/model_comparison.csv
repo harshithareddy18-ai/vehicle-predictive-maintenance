@@ -1,0 +1,7 @@
+domain,model,accuracy,precision,recall,f1_score,roc_auc,pr_auc
+aircraft,aircraft_random_forest_test,1.0,1.0,1.0,1.0,1.0,1.0
+aircraft,aircraft_xgboost_test,1.0,1.0,1.0,1.0,1.0,1.0
+truck,truck_random_forest_test,0.998,0.9615,1.0,0.9804,1.0,1.0
+truck,truck_xgboost_test,0.998,0.9615,1.0,0.9804,1.0,1.0
+ev,ev_random_forest_test,1.0,1.0,1.0,1.0,1.0,1.0
+ev,ev_xgboost_test,1.0,1.0,1.0,1.0,1.0,1.0
