@@ -140,3 +140,21 @@ def upload_and_process(client, headers, vehicle_id: str, content: bytes, model_t
                             headers=headers, json={"model_type": model_type})
     assert processed.status_code == 200, processed.text
     return created.json(), processed.json()
+
+
+@pytest.fixture
+def legacy_prediction(platform_db):
+    """Insert a pre-platform prediction (risk_score only: NULL risk_level, health_score and assessment),
+    the shape every prediction made before migration 002 has. Disposable database only."""
+    from sqlalchemy import text
+
+    def insert(vehicle_id: str, risk_score: float = 0.0049, model_name: str = "truck_random_forest") -> int:
+        with platform_db.begin() as connection:
+            return connection.execute(text("""
+                INSERT INTO prediction (vehicle_id, model_id, risk_score, predicted_failure, confidence, predicted_at)
+                SELECT v.vehicle_id, m.model_id, :score, 'No Failure', 1 - :score, CURRENT_TIMESTAMP
+                FROM vehicle v, ml_model m
+                WHERE v.source_vehicle_id = :vid AND m.model_name = :model
+                RETURNING prediction_id
+            """), {"vid": vehicle_id, "score": risk_score, "model": model_name}).scalar_one()
+    return insert

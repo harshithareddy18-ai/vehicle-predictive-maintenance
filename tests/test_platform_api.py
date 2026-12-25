@@ -498,3 +498,54 @@ def test_maintenance_history_and_passport(client, owner, register_vehicle):
     assert passport["maintenance_cost"]["records_without_cost"] == 1
     assert str(passport["current_condition"]["next_maintenance_date"]) == "2099-01-01"
     assert passport["vehicle"]["owner_email"]
+
+
+def test_vehicle_summary_reports_last_completed_maintenance(client, owner, register_vehicle):
+    """last_maintenance_date is read-only: the latest past service that is not still planned or cancelled."""
+    from datetime import date, timedelta
+    headers, _ = owner
+    vid = register_vehicle(headers)["vehicle_id"]
+    listing = {v["vehicle_id"]: v for v in client.get("/owner/vehicles", headers=headers).json()["vehicles"]}
+    assert listing[vid]["last_maintenance_date"] is None
+    done, planned = date.today() - timedelta(days=40), date.today() - timedelta(days=5)
+    for day, status in ((done, "completed"), (planned, "scheduled")):
+        response = client.post(f"/vehicles/{vid}/maintenance", headers=headers, json={
+            "maintenance_date": day.isoformat(), "maintenance_type": "Inspection", "status": status})
+        assert response.status_code == 201
+    listing = {v["vehicle_id"]: v for v in client.get("/owner/vehicles", headers=headers).json()["vehicles"]}
+    assert str(listing[vid]["last_maintenance_date"]) == done.isoformat()
+
+
+# ====================================================================== legacy predictions (NULL health)
+
+def test_legacy_prediction_counts_as_low_risk_but_health_not_assessed(client, admin, fleet_setup, legacy_prediction):
+    s = fleet_setup
+    vehicle_id = s["vehicle"]["vehicle_id"]
+    legacy_prediction(vehicle_id, 0.0049)
+
+    detail = client.get(f"/vehicles/{vehicle_id}", headers=s["owner"]).json()
+    latest = detail["latest_prediction"]
+    assert latest["risk_score"] == 0.0049                      # stored score unchanged
+    assert latest["risk_level"] == "HEALTHY"                   # classified from the score...
+    assert latest["risk_level_source"] == "derived from risk_score"   # ...and flagged as derived
+    assert latest["health_score"] is None and latest["health_category"] is None
+
+    fleet = client.get("/fleet/overview", headers=s["manager"], params={"fleet_id": s["fleet"]["fleet_id"]}).json()
+    assert fleet["cards"]["healthy"] == 1                      # low failure risk band
+    assert fleet["cards"]["average_health_score"] is None      # no measured health
+    assert fleet["charts"]["vehicles_by_health_category"] == {"UNKNOWN": 1}
+
+    rows = client.get("/admin/vehicles", headers=admin).json()["vehicles"]
+    row = next(v for v in rows if v["vehicle_id"] == vehicle_id)
+    assert row["latest_risk_level"] == "HEALTHY" and row["latest_risk_level_source"] == "derived from risk_score"
+    assert row["latest_health_score"] is None and row["health_category"] is None
+
+
+def test_csv_prediction_reports_stored_level_and_measured_health(client, fleet_setup):
+    s = fleet_setup
+    vehicle_id = s["vehicle"]["vehicle_id"]
+    upload_and_process(client, s["owner"], vehicle_id, sample(client, s["owner"], "truck"))
+    row = next(v for v in client.get("/fleet/vehicles", headers=s["manager"]).json()["vehicles"]
+               if v["vehicle_id"] == vehicle_id)
+    assert row["latest_risk_level_source"] == "stored"
+    assert row["latest_health_score"] is not None and row["health_category"] is not None

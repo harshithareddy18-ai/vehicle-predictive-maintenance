@@ -122,7 +122,13 @@ def vehicle_summaries(db: Session, condition: str, params: dict) -> list[dict]:
                     SELECT mr.maintenance_date::date FROM maintenance_record mr
                      WHERE mr.vehicle_id = v.vehicle_id AND mr.maintenance_date::date >= CURRENT_DATE
                        AND lower(COALESCE(mr.status, '')) IN ('scheduled', 'in_progress')
-               ) d) AS next_maintenance_date
+               ) d) AS next_maintenance_date,
+               -- Read-only: most recent service on or before today that is not still planned or cancelled.
+               (SELECT MAX(mr.maintenance_date)::date FROM maintenance_record mr
+                 WHERE mr.vehicle_id = v.vehicle_id AND mr.maintenance_date::date <= CURRENT_DATE
+                   AND lower(COALESCE(mr.status, ''))
+                       NOT IN ('scheduled', 'in_progress', 'open', 'pending', 'cancelled')
+               ) AS last_maintenance_date
         FROM vehicle v
         JOIN vehicle_type vt ON vt.vehicle_type_id = v.vehicle_type_id
         LEFT JOIN fleet f ON f.fleet_id = v.fleet_id
@@ -145,6 +151,8 @@ def vehicle_summaries(db: Session, condition: str, params: dict) -> list[dict]:
     result = []
     for row in rows:
         item = dict(row)
+        item["latest_risk_level_source"] = (None if item["latest_prediction_id"] is None
+                                            else "stored" if item["latest_risk_level"] else "derived from risk_score")
         level = item["latest_risk_level"] or (classify_risk(float(item["latest_risk_score"]))
                                               if item["latest_risk_score"] is not None else None)
         item["latest_risk_level"] = level

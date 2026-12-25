@@ -10,7 +10,7 @@ __pycache__/
 # Secrets: never commit real credentials (.env.example is committed)
 .env
 
-# OS / editor
+# OS / editor2
 .DS_Store
 
 # Notebooks and logs

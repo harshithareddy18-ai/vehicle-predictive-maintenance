@@ -6,9 +6,9 @@ import pandas as pd
 import streamlit as st
 
 from dashboard import ui
-from dashboard.theme import T
 from dashboard.ui import api, call
 from dashboard.views import common
+from dashboard.views.fleet import risk_cards
 
 
 def _my_vehicles() -> list[dict] | None:
@@ -21,8 +21,8 @@ def _pick(label: str = "Vehicle") -> dict | None:
     if vehicles is None:
         return None
     if not vehicles:
-        ui.empty_state("No vehicles yet", "Register a vehicle to start monitoring it.", "🚗")
-        if st.button("➕ Add your first vehicle", type="primary"):
+        ui.empty_state("No vehicles yet", "Register a vehicle to start monitoring it.")
+        if st.button("Add your first vehicle", type="primary"):
             ui.go("owner_add")
         return None
     return ui.vehicle_picker(vehicles, label=label)
@@ -33,42 +33,36 @@ def _detail(vehicle: dict) -> dict | None:
 
 
 def my_vehicles() -> None:
-    ui.page_title("My Vehicles", "Every vehicle registered to your account, with its latest assessment.")
+    head, actions = st.columns([3, 1.3], vertical_alignment="bottom")
+    with head:
+        ui.page_title("My Vehicles", "Every vehicle registered to your account, with its latest assessment.")
     data = call(api().get, "/owner/overview")
     if data is None:
         return
-    counts = data["counts"]
-    ui.cards([("Vehicles", data["total_vehicles"], None, "🚗", T["accent"]),
-              ("Healthy", counts["HEALTHY"], None, "✔", T["success"]),
-              ("Moderate", counts["MODERATE"], None, "◆", T["warning"]),
-              ("High", counts["HIGH"], None, "▲", T["high"]),
-              ("Critical", counts["CRITICAL"], None, "⛔", T["critical"]),
-              ("Awaiting data", counts["AWAITING"], None, "…", T["awaiting"])])
-    c1, c2, _ = st.columns([1, 1, 3])
-    if c1.button("➕ Add vehicle", type="primary", width="stretch"):
-        ui.go("owner_add")
-    if c2.button("⬆️ Upload telemetry", width="stretch", disabled=not data["vehicles"]):
-        ui.go("owner_upload")
-    if not data["vehicles"]:
-        ui.empty_state("No vehicles yet", "Register a vehicle to start monitoring it.", "🚗")
+    vehicles = data["vehicles"]
+    with actions:
+        a1, a2 = st.columns(2)
+        if a1.button("Add vehicle", type="primary", width="stretch"):
+            ui.go("owner_add")
+        if a2.button("Upload telemetry", width="stretch", disabled=not vehicles):
+            ui.go("owner_upload")
+    if not vehicles:
+        ui.empty_state("No vehicles yet", "Register a vehicle to start monitoring it.", "car")
         return
-    ui.section("Your garage", f"{data['requires_maintenance']} need attention" if data["requires_maintenance"]
-               else "all up to date", "🏁")
-    for v in data["vehicles"]:
-        with st.container(border=True):
-            c1, c2, c3, c4 = st.columns([3, 2.2, 2.2, 1.2], vertical_alignment="center")
-            icon = ui.CATEGORY_ICONS.get(v["vehicle_type"], "🚗")
-            c1.markdown(f"**{icon} {v['vehicle_id']}** · {v['registration_no']}  \n"
-                        f"<span class='vpm-sub'>{v['vehicle_type']} · {v.get('make') or ''} {v.get('model_name') or ''} "
-                        f"({v.get('manufacturing_year') or '—'})</span>", unsafe_allow_html=True)
-            with c2:
-                ui.show_risk(v["latest_risk_level"], v["prediction_status"])
-                st.markdown(ui.health_bar(v["latest_health_score"]), unsafe_allow_html=True)
-            c3.markdown(f"<span class='vpm-muted'>Maintenance</span><br><b>{v['maintenance_status']}</b><br>"
-                        f"<span class='vpm-muted'>Next due {v['next_maintenance_date'] or '—'} · last assessed "
-                        f"{ui.fmt_time(v['latest_prediction_at'])}</span>", unsafe_allow_html=True)
-            if c4.button("Open →", key=f"open_{v['vehicle_id']}", width="stretch"):
-                ui.go("vehicle_detail", selected_vehicle=v["vehicle_id"])
+    due = sorted(v["next_maintenance_date"] for v in vehicles if v.get("next_maintenance_date"))
+    ui.stats([("Vehicles", data["total_vehicles"]),
+              ("Need attention", data["requires_maintenance"], "High/Critical risk or open maintenance"),
+              ("Next maintenance", ui.fmt_date(due[0]) if due else "None scheduled"),
+              ("Awaiting first prediction", data["counts"].get("AWAITING", 0))])
+    ui.distribution("Failure risk", [(label, n, color) for label, n, _note, color in risk_cards(data["counts"])],
+                    "latest prediction per vehicle")
+    head, view_col = st.columns([4, 1], vertical_alignment="bottom")
+    with head:
+        ui.section("Your garage", f"{data['requires_maintenance']} need attention" if data["requires_maintenance"]
+                   else "all up to date")
+    view = view_col.segmented_control("View", ["Cards", "Table"], default="Cards", key="owner_vehicle_view",
+                                      label_visibility="collapsed")
+    ui.vehicle_results(ui.sort_by_attention(vehicles), "owner", view=view or "Cards")
 
 
 def add_vehicle() -> None:
@@ -101,7 +95,7 @@ def add_vehicle() -> None:
         missing = [name for name, value in (("registration number", registration), ("manufacturer", manufacturer),
                                             ("model", model_name)) if not value.strip()]
         if missing:
-            st.error("Please enter the " + ", ".join(missing) + ".", icon="✏️")
+            st.error("Please enter the " + ", ".join(missing) + ".")
             return
         with st.spinner("Registering…"):
             created = call(api().post, "/owner/vehicles", {
@@ -115,8 +109,8 @@ def add_vehicle() -> None:
     created = st.session_state.get("just_registered")
     if created:
         st.success(f"Registered {created['vehicle_id']} ({created['registration_no']}). "
-                   f"Status: {created['prediction_status']}.", icon="✅")
-        if st.button("Upload its first telemetry CSV →", type="primary"):
+                   f"Status: {created['prediction_status']}.")
+        if st.button("Upload its first telemetry CSV", type="primary"):
             st.session_state.pop("just_registered", None)
             ui.go("owner_upload", selected_vehicle=created["vehicle_id"])
 
@@ -168,12 +162,13 @@ def recommendations() -> None:
     if vehicles is None:
         return
     if not vehicles:
-        ui.empty_state("No vehicles yet", "Recommendations appear after your first telemetry upload.", "💡")
+        ui.empty_state("No vehicles yet", "Recommendations appear after your first telemetry upload.")
         return
     for v in vehicles:
         with st.container(border=True):
             st.markdown(f"**{v['vehicle_id']}** · {v['registration_no']}")
-            ui.show_risk(v["latest_risk_level"], v["prediction_status"])
+            st.markdown(ui.failure_risk_badge(v["latest_risk_level"]) if v["latest_risk_level"]
+                        else ui.risk_badge(None), unsafe_allow_html=True)
             if not v["latest_prediction_id"]:
                 st.caption("Upload telemetry to get recommendations.")
                 continue

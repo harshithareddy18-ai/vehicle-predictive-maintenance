@@ -9,7 +9,8 @@ import streamlit as st
 from dashboard import theme, ui
 from dashboard.theme import RISK_NAME_COLORS, T
 from dashboard.ui import api, call
-from dashboard.views.fleet import HEALTH_NAMES, RISK_NAMES, donut, risk_bar, vehicle_table
+from dashboard.views.fleet import (RISK_NAMES, attention_cards, hbar, health_counts, risk_and_health,
+                                   vehicle_table)
 
 ROLE_CHOICES = {"FLEET_OPERATOR": "Fleet Manager", "VEHICLE_OWNER": "Vehicle Owner"}
 
@@ -23,84 +24,86 @@ def overview() -> None:
     roles = data["users_by_role"]
     risk = data["vehicles_by_risk_level"]
     categories = pd.Series([v["vehicle_type"] for v in vehicles]).value_counts().to_dict() if vehicles else {}
-    ui.cards([("Total vehicles", data["total_vehicles"], f"{data['vehicles_without_owner']} without owner", "🚗", T["accent"]),
+    health = health_counts(v.get("health_category") for v in vehicles)
+    scored = [float(v["latest_health_score"]) for v in vehicles if v.get("latest_health_score") is not None]
+    legacy = sum(1 for v in vehicles if v.get("latest_risk_level_source") == "derived from risk_score")
+    ui.stats([("Total vehicles", data["total_vehicles"], f"{data['vehicles_without_owner']} without owner"),
               ("Vehicle owners", roles.get("Vehicle Owner", {}).get("total", 0),
-               f"{data['pending_owner_approvals']} pending approval", "👤", T["accent2"]),
-              ("Fleet managers", roles.get("Fleet Manager", {}).get("total", 0), f"{data['fleets']} fleet(s)", "🧭", T["accent2"]),
-              ("Aircraft", categories.get("Aircraft", 0), None, "✈️", T["accent"]),
-              ("Electric vehicles", categories.get("Electric Vehicle", 0), None, "⚡", T["accent"])], per_row=5)
-    st.write("")
-    ui.cards([("Trucks", categories.get("Truck", 0), None, "🚚", T["accent"]),
-              ("Total predictions", data["predictions"], None, "📈", T["accent2"]),
-              ("Healthy vehicles", risk.get("HEALTHY", 0), "latest assessment", "✔", T["success"]),
-              ("High-risk vehicles", risk.get("HIGH", 0), "latest assessment", "▲", T["high"]),
-              ("Critical vehicles", risk.get("CRITICAL", 0), "latest assessment", "⛔", T["critical"])], per_row=5)
-    if data["pending_owner_approvals"] and st.button(f"Review {data['pending_owner_approvals']} pending owner(s) →"):
+               f"{data['pending_owner_approvals']} pending approval"),
+              ("Fleet managers", roles.get("Fleet Manager", {}).get("total", 0), f"{data['fleets']} fleet(s)"),
+              ("Total predictions", data["predictions"]),
+              ("Without fleet", data["vehicles_without_fleet"], "not assigned to a fleet")])
+    if data["pending_owner_approvals"] and st.button(f"Review {data['pending_owner_approvals']} pending owner(s)",
+                                                     type="primary"):
         ui.go("admin_users")
+    risk_and_health(risk, health,
+                    "latest prediction per vehicle" + (f" · {legacy} derived from legacy scores" if legacy else ""),
+                    "average " + (f"{sum(scored) / len(scored):.1f} across {len(scored)} assessed vehicle(s)"
+                                  if scored else "not available (no vehicle assessed yet)"))
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        figure = donut(categories, "Vehicle category distribution")
-        if figure is not None:
-            theme.chart(figure, height=320, key="adm_cat")
-    with c2:
-        health = pd.Series([v["health_category"] or "UNKNOWN" for v in vehicles]).value_counts().to_dict() if vehicles else {}
-        figure = donut({HEALTH_NAMES.get(k, k): n for k, n in health.items()}, "Vehicle health distribution",
-                       {"Good": T["success"], "Fair": T["warning"], "Poor": T["high"], "Critical": T["critical"],
-                        "Not assessed": T["awaiting"]})
-        if figure is not None:
-            theme.chart(figure, height=320, key="adm_health")
-    with c3:
-        theme.chart(risk_bar(risk, "Risk distribution (latest per vehicle)"), height=320, key="adm_risk")
+    head, link = st.columns([4, 1], vertical_alignment="bottom")
+    with head:
+        ui.section("Needs attention", "High or Critical failure risk, or open maintenance")
+    if link.button("View all vehicles", key="adm_all_vehicles", type="tertiary", width="stretch"):
+        ui.go("admin_vehicles")
+    attention_cards(vehicles, "adm_attention", show_owner=True, show_fleet=True)
 
     preds = (call(api().get, "/admin/predictions", limit=1000, quiet=True) or {}).get("predictions", [])
     maint = (call(api().get, "/admin/maintenance", limit=2000, quiet=True) or {}).get("records", [])
-    t1, t2 = st.columns(2)
-    with t1:
+    left, right = st.columns([1.6, 1], gap="medium")
+    with left:
         if preds:
             frame = pd.DataFrame(preds)
-            frame["Day"] = pd.to_datetime(frame["predicted_at"]).dt.date
-            frame["Risk"] = frame["risk_level"].map(RISK_NAMES)
-            trend = frame.groupby(["Day", "Risk"]).size().reset_index(name="Predictions")
-            figure = px.bar(trend, x="Day", y="Predictions", color="Risk", title="Prediction trend (per day)",
-                            color_discrete_map=RISK_NAME_COLORS,
-                            category_orders={"Risk": [RISK_NAMES[k] for k in RISK_NAMES]})
-            theme.chart(figure, height=320, key="adm_ptrend")
+            frame["Day"] = pd.to_datetime(frame["predicted_at"], format="ISO8601").dt.date
+            frame["Failure risk"] = frame["risk_level"].map(RISK_NAMES).fillna(RISK_NAMES["AWAITING"])
+            trend = frame.groupby(["Day", "Failure risk"]).size().reset_index(name="Predictions")
+            figure = px.line(trend, x="Day", y="Predictions", color="Failure risk", markers=True,
+                             title="Predictions per day, by failure risk", color_discrete_map=RISK_NAME_COLORS,
+                             category_orders={"Failure risk": [RISK_NAMES[k] for k in RISK_NAMES]})
+            figure.update_traces(line_width=1.75, marker_size=6)
+            figure.update_layout(xaxis_title=None)   # the legend sits below the axis
+            theme.daily_axis(figure, trend["Day"])
+            theme.chart(figure, height=300, key="adm_ptrend")
         else:
-            ui.empty_state("No predictions yet", icon="📈")
-    with t2:
-        if maint:
-            frame = pd.DataFrame(maint)
-            frame["Month"] = pd.to_datetime(frame["maintenance_date"]).dt.to_period("M").dt.to_timestamp()
-            trend = frame.groupby("Month").size().reset_index(name="Records")
-            figure = px.area(trend, x="Month", y="Records", title="Maintenance trend (per month)", markers=True)
-            figure.update_traces(line_color=T["accent2"], fillcolor="rgba(99,102,241,.18)")
-            theme.chart(figure, height=320, key="adm_mtrend")
-        else:
-            ui.empty_state("No maintenance records yet", icon="🔧")
-
-    left, right = st.columns(2)
-    with left:
-        ui.section("Recent predictions", icon="📈")
-        ui.table([{**p, "risk": ui.RISK_STYLE.get(p["risk_level"], ui.RISK_STYLE[None])[0] + " " + p["risk_label"]}
-                  for p in preds[:10]],
-                 {"predicted_at": "When", "vehicle_id": "Vehicle", "risk": "Risk", "risk_score": "Score",
-                  "health_score": "Health", "model_name": "Model"}, empty="No predictions yet.")
-        ui.section("Critical vehicles", icon="⛔")
-        ui.table([v for v in vehicles if v["latest_risk_level"] == "CRITICAL"],
-                 {"vehicle_id": "Vehicle", "registration_no": "Registration", "vehicle_type": "Category",
-                  "owner_email": "Owner", "fleet_name": "Fleet", "latest_risk_score": "Score",
-                  "latest_prediction_at": "Assessed"}, empty="No vehicle is currently Critical.")
+            ui.empty_state("No predictions yet")
     with right:
-        ui.section("Recent notifications", icon="🔔")
+        figure = hbar({ui.category_label(k): v for k, v in categories.items()}, "Vehicles by category")
+        if figure is not None:
+            theme.chart(figure, height=300, key="adm_cat")
+        else:
+            ui.empty_state("No vehicles yet")
+    if maint:
+        frame = pd.DataFrame(maint)
+        frame["Month"] = pd.to_datetime(frame["maintenance_date"], format="ISO8601").dt.to_period("M").dt.to_timestamp()
+        trend = frame.groupby("Month").size().reset_index(name="Records")
+        figure = px.line(trend, x="Month", y="Records", title="Maintenance records per month", markers=True)
+        figure.update_traces(line_color=T["accent"], line_width=1.75, marker_size=5)
+        figure.update_layout(xaxis_title=None)
+        figure.update_yaxes(rangemode="tozero")
+        theme.chart(figure, height=260, key="adm_mtrend")
+    else:
+        ui.empty_state("No maintenance records yet")
+
+    left, right = st.columns(2, gap="medium")
+    with left:
+        ui.section("Recent predictions")
+        ui.table([{**p, "risk": ui.risk_cell(p["risk_level"], p.get("risk_level_source") == "derived from risk_score"),
+                   "risk_score": ui.fmt_risk_score(p["risk_score"]), "health_score": ui.health_cell(p["health_score"]),
+                   "model_name": ui.model_display_name(p["model_name"]), "predicted_at": ui.fmt_time(p["predicted_at"])}
+                  for p in preds[:10]],
+                 {"predicted_at": "When", "vehicle_id": "Vehicle", "risk": "Failure risk", "risk_score": "Risk score",
+                  "health_score": "Vehicle health", "model_name": "Model"}, empty="No predictions yet.")
+    with right:
+        ui.section("Recent notifications")
         notes = (call(api().get, "/admin/notifications", limit=10, quiet=True) or {}).get("notifications", [])
-        ui.table([{**n, "severity": f"{ui.NOTIFICATION_ICON.get(n['severity'], '')} {n['severity_label']}"} for n in notes],
+        ui.table([{**n, "severity": n["severity_label"], "created_at": ui.fmt_time(n["created_at"])} for n in notes],
                  {"created_at": "When", "severity": "Severity", "title": "Title", "recipient_email": "Recipient",
                   "status": "Status"}, empty="No notifications yet.")
-        ui.section("User activity", "audit log", icon="🕒")
-        log = (call(api().get, "/admin/audit", limit=12, quiet=True) or {}).get("entries", [])
-        ui.table(log, {"created_at": "When", "action": "Action", "actor_email": "By", "target_email": "Target"},
-                 empty="No activity recorded yet.")
+    ui.section("User activity", "audit log")
+    log = (call(api().get, "/admin/audit", limit=12, quiet=True) or {}).get("entries", [])
+    ui.table([{**e, "created_at": ui.fmt_time(e.get("created_at"))} for e in log],
+             {"created_at": "When", "action": "Action", "actor_email": "By", "target_email": "Target"},
+             empty="No activity recorded yet.")
 
 
 # ------------------------------------------------------------------ users
@@ -111,16 +114,15 @@ def users() -> None:
     if data is None:
         return
     rows = data["users"]
-    ui.cards([("Accounts", len(rows), None, "👥"),
-              ("Active", sum(1 for u in rows if u["is_active"]), None, "✔", T["success"]),
-              ("Pending owners", sum(1 for u in rows if u.get("account_status") == "PENDING_APPROVAL"), None,
-               "⏳", T["warning"]),
-              ("Inactive", sum(1 for u in rows if not u["is_active"]), None, "⏸", T["muted"])])
-    ui.section("All users", icon="👥")
+    ui.cards([("Accounts", len(rows), None),
+              ("Active", sum(1 for u in rows if u["is_active"]), None),
+              ("Pending owners", sum(1 for u in rows if u.get("account_status") == "PENDING_APPROVAL"), None),
+              ("Inactive", sum(1 for u in rows if not u["is_active"]), None)])
+    ui.section("All users")
     ui.table(rows, {"user_id": "ID", "email": "Email", "full_name": "Name", "role_label": "Role",
                     "is_active": "Active", "account_status": "Owner status", "owned_vehicles": "Vehicles",
                     "managed_fleets": "Fleets", "last_login_at": "Last sign-in"}, search_key="users_q")
-    create, edit = st.tabs(["➕ Create user", "✏️ Edit user"])
+    create, edit = st.tabs(["Create user", "Edit user"])
     with create, st.form("create_user", clear_on_submit=True):
         c1, c2 = st.columns(2)
         email = c1.text_input("Email")
@@ -131,17 +133,17 @@ def users() -> None:
         phone = st.text_input("Phone (optional)")
         if st.form_submit_button("Create account", type="primary"):
             if not email.strip() or not name.strip():
-                st.error("Enter the email and full name.", icon="✏️")
+                st.error("Enter the email and full name.")
             elif len(password) < 12:
-                st.error("The initial password must be at least 12 characters.", icon="🔑")
+                st.error("The initial password must be at least 12 characters.")
             elif call(api().post, "/admin/users", {"email": email, "full_name": name, "role": role,
                                                     "initial_password": password, "phone_number": phone or None}):
-                ui.toast(f"Created {email}. Share the initial password privately.", "👤")
+                ui.toast(f"Created {email}. Share the initial password privately.")
                 st.rerun()
     with edit:
         editable = [u for u in rows if u["role"] != "ADMIN"]
         if not editable:
-            ui.empty_state("No Fleet Manager or Vehicle Owner accounts yet", icon="👥")
+            ui.empty_state("No Fleet Manager or Vehicle Owner accounts yet")
             return
         labels = {u["user_id"]: f"#{u['user_id']} · {u['email']} · {u['role_label']}" for u in editable}
         user_id = st.selectbox("User", list(labels), format_func=labels.get)
@@ -161,7 +163,7 @@ def users() -> None:
                 if active != user["is_active"]:
                     body["is_active"] = active
                 if not body:
-                    st.info("Nothing changed.", icon="ℹ️")
+                    st.info("Nothing changed.")
                 elif call(api().patch, f"/admin/users/{user_id}", body):
                     ui.toast("User saved")
                     st.rerun()
@@ -169,7 +171,7 @@ def users() -> None:
             st.markdown(f"**Owner account status:** {user.get('account_status') or '—'}")
             cols = st.columns(3)
             for column, status, label in zip(cols, ("ACTIVE", "SUSPENDED", "REJECTED"),
-                                             ("✔ Approve / activate", "⏸ Suspend", "✖ Reject")):
+                                             ("Approve / activate", "Suspend", "Reject")):
                 if column.button(label, key=(f"owner_status_{status}_{user_id}" if status == "ACTIVE"
                                              else f"danger_owner_status_{status}_{user_id}"),
                                  disabled=user.get("account_status") == status):
@@ -180,13 +182,13 @@ def users() -> None:
             new = st.text_input("New password (12+ characters)", type="password")
             if st.form_submit_button("Reset password"):
                 if len(new) < 12:
-                    st.error("The password must be at least 12 characters.", icon="🔑")
+                    st.error("The password must be at least 12 characters.")
                 else:
                     try:
                         api().post(f"/admin/users/{user_id}/reset-password", {"new_password": new})
-                        st.success("Password reset. The user was signed out everywhere.", icon="✅")
+                        st.success("Password reset. The user was signed out everywhere.")
                     except Exception as error:  # ApiError
-                        st.error(str(error), icon="⚠️")
+                        st.error(str(error))
     with st.expander("Audit log"):
         log = call(api().get, "/admin/audit", limit=200)
         if log:
@@ -205,14 +207,14 @@ def fleets() -> None:
     rows = [{**f, "managers": ", ".join(m["email"] for m in f["managers"]) or "—"} for f in data["fleets"]]
     ui.table(rows, {"fleet_id": "ID", "name": "Fleet", "description": "Description", "is_active": "Active",
                     "vehicle_count": "Vehicles", "managers": "Managers"}, empty="No fleets yet.")
-    with st.expander("➕ Create fleet"), st.form("create_fleet", clear_on_submit=True):
+    with st.expander("Create fleet"), st.form("create_fleet", clear_on_submit=True):
         name = st.text_input("Name")
         description = st.text_area("Description (optional)")
         if st.form_submit_button("Create fleet", type="primary"):
             if len(name.strip()) < 2:
-                st.error("Enter a fleet name.", icon="✏️")
+                st.error("Enter a fleet name.")
             elif call(api().post, "/admin/fleets", {"name": name, "description": description or None}):
-                ui.toast(f"Fleet “{name}” created", "🚚")
+                ui.toast(f"Fleet “{name}” created")
                 st.rerun()
     if not data["fleets"]:
         return
@@ -253,8 +255,12 @@ def fleets() -> None:
 
 def vehicles() -> None:
     ui.page_title("Vehicle Management", "Every vehicle with its owner and fleet.")
+    with st.expander("Assign a fleet or owner"):
+        _assign_vehicle()
     vehicle_table(endpoint="/admin/vehicles")
-    ui.section("Assign fleet / owner", icon="🔗")
+
+
+def _assign_vehicle() -> None:
     everything = call(api().get, "/admin/vehicles")
     fleets_data = call(api().get, "/admin/fleets", quiet=True) or {"fleets": []}
     owners = (call(api().get, "/admin/users", role="VEHICLE_OWNER", quiet=True) or {}).get("users", [])
@@ -272,7 +278,7 @@ def vehicles() -> None:
                                 index=list(fleet_opts).index(current) if current in fleet_opts else 0)
         if st.button("Save fleet", disabled=fleet_id == current):
             if call(api().put, f"/admin/vehicles/{vehicle_id}/fleet", {"fleet_id": fleet_id}):
-                ui.toast(f"Fleet updated for {vehicle_id}", "🚚")
+                ui.toast(f"Fleet updated for {vehicle_id}")
                 st.rerun()
     with c2:
         owner_opts = {None: "— No owner —", **{u["user_id"]: u["email"] for u in owners
@@ -282,7 +288,7 @@ def vehicles() -> None:
                                 index=list(owner_opts).index(current) if current in owner_opts else 0)
         if st.button("Save owner", disabled=owner_id == current):
             if call(api().put, f"/admin/vehicles/{vehicle_id}/owner", {"user_id": owner_id}):
-                ui.toast(f"Owner updated for {vehicle_id}", "👤")
+                ui.toast(f"Owner updated for {vehicle_id}")
                 st.rerun()
 
 
@@ -290,8 +296,8 @@ def vehicles() -> None:
 
 def predictions() -> None:
     ui.page_title("Prediction Monitoring", "Recent predictions across every vehicle.")
-    level = st.selectbox("Risk level", ["", "HEALTHY", "MODERATE", "HIGH", "CRITICAL"],
-                         format_func=lambda k: RISK_NAMES.get(k, "All"))
+    level = st.selectbox("Failure risk", ["", "HEALTHY", "MODERATE", "HIGH", "CRITICAL"],
+                         format_func=lambda k: f"{RISK_NAMES[k]} failure risk" if k else "All")
     data = call(api().get, "/admin/predictions", risk_level=level, limit=500)
     if data is None:
         return
@@ -301,26 +307,29 @@ def predictions() -> None:
     items = data["predictions"]
     if items:
         frame = pd.DataFrame(items)
-        frame["predicted_at"] = pd.to_datetime(frame["predicted_at"])
-        frame["Risk"] = frame["risk_level"].map(RISK_NAMES)
-        figure = px.histogram(frame, x="risk_score", nbins=20, color="Risk", title="Risk score distribution",
-                              color_discrete_map=RISK_NAME_COLORS, labels={"risk_score": "Risk score"})
+        frame["predicted_at"] = pd.to_datetime(frame["predicted_at"], format="ISO8601")
+        frame["Failure risk"] = frame["risk_level"].map(RISK_NAMES)
+        figure = px.histogram(frame, x="risk_score", nbins=20, color="Failure risk",
+                              title="Failure-risk score distribution",
+                              color_discrete_map=RISK_NAME_COLORS, labels={"risk_score": "Failure-risk score"})
         theme.chart(figure, height=300, key="adm_pred_hist")
-    ui.table([{**i, "risk": i["risk_label"]} for i in items],
+    ui.table([{**i, "risk": ui.risk_cell(i["risk_level"], i.get("risk_level_source") == "derived from risk_score"),
+               "risk_score": ui.fmt_risk_score(i["risk_score"]), "health_score": ui.health_cell(i["health_score"]),
+               "model_name": ui.model_display_name(i["model_name"])} for i in items],
              {"prediction_id": "ID", "predicted_at": "When", "vehicle_id": "Vehicle", "model_name": "Model",
-              "risk": "Risk", "risk_score": "Score", "health_score": "Health",
+              "risk": "Failure risk", "risk_score": "Risk score", "health_score": "Vehicle health",
               "requested_by_email": "Requested by", "owner_email": "Owner", "upload_id": "Upload"},
              empty="No predictions.", search_key="adm_pred_q")
 
 
 def notifications() -> None:
-    ui.page_title("Notifications", "Alerts sent to every user. Your own alerts are in the 🔔 bell.")
+    ui.page_title("Notifications", "Alerts sent to every user. Your own alerts are under the bell in the header.")
     data = call(api().get, "/admin/notifications", limit=300)
     if data is None:
         return
     c = data["delivery_channels"]
-    st.caption(f"Delivery: in-app ✔ · email: {c['email']} · SMS: {c['sms']}")
-    ui.table([{**n, "severity": f"{ui.NOTIFICATION_ICON.get(n['severity'], '')} {n['severity_label']}"}
+    st.caption(f"Delivery: in-app active · email: {c['email']} · SMS: {c['sms']}")
+    ui.table([{**n, "severity": n["severity_label"], "created_at": ui.fmt_time(n["created_at"])}
               for n in data["notifications"]],
              {"created_at": "When", "severity": "Severity", "notification_type": "Type", "title": "Title",
               "recipient_email": "Recipient", "vehicle_id": "Vehicle", "status": "Status"},
@@ -334,11 +343,10 @@ def maintenance() -> None:
     data = call(api().get, "/admin/maintenance", limit=1000)
     if data:
         records = data["records"]
-        ui.cards([("Records", len(records), None, "🔧"),
+        ui.cards([("Records", len(records), None),
                   ("Scheduled / in progress", sum(1 for r in records if (r["status"] or "").lower()
-                                                  in ("scheduled", "in_progress")), None, "📅", T["warning"]),
-                  ("With recorded cost", sum(1 for r in records if r.get("cost") is not None), "user-entered only",
-                   "💳", T["accent2"])])
+                                                  in ("scheduled", "in_progress")), None),
+                  ("With recorded cost", sum(1 for r in records if r.get("cost") is not None), "user-entered only")])
         ui.table(data["records"], {"maintenance_date": "Date", "vehicle_id": "Vehicle", "component_id": "Component",
                                    "maintenance_type": "Type", "status": "Status", "cost": "Cost",
                                    "currency": "Currency", "next_due_date": "Next due",
@@ -351,18 +359,22 @@ def uploads() -> None:
     health = call(api().get, "/admin/system-health", quiet=True) or {}
     mongo = health.get("mongodb", {})
     uploads_rows = (data or {}).get("uploads", [])
-    ui.cards([("Stored telemetry readings", mongo.get("telemetry_records"), "MongoDB telemetry_records", "📟"),
-              ("Prediction events", mongo.get("prediction_events"), "MongoDB prediction_events", "🗃️", T["accent2"]),
-              ("Uploads processed", sum(1 for u in uploads_rows if u["status"] == "PROCESSED"), None, "✔", T["success"]),
-              ("Uploads rejected", sum(1 for u in uploads_rows if u["status"] == "REJECTED"), None, "✖", T["critical"]),
-              ("Upload limit", f"{(data or {}).get('max_upload_bytes', 0) // (1024 * 1024)} MiB", None, "📦", T["muted"])])
+    ui.cards([("Stored telemetry readings", mongo.get("telemetry_records"), "MongoDB telemetry_records"),
+              ("Prediction events", mongo.get("prediction_events"), "MongoDB prediction_events"),
+              ("Uploads processed", sum(1 for u in uploads_rows if u["status"] == "PROCESSED"), None),
+              ("Uploads rejected", sum(1 for u in uploads_rows if u["status"] == "REJECTED"), None),
+              ("Upload limit", f"{(data or {}).get('max_upload_bytes', 0) // (1024 * 1024)} MiB", None)])
     if uploads_rows:
         frame = pd.DataFrame(uploads_rows)
-        frame["Day"] = pd.to_datetime(frame["created_at"]).dt.date
+        frame["Day"] = pd.to_datetime(frame["created_at"], format="ISO8601").dt.date
         trend = frame.groupby(["Day", "status"]).size().reset_index(name="Uploads")
-        figure = px.bar(trend, x="Day", y="Uploads", color="status", title="Uploads per day by status",
-                        color_discrete_map={"PROCESSED": T["success"], "VALIDATED": T["accent"],
-                                            "REJECTED": T["critical"], "FAILED": T["warning"]})
+        figure = px.line(trend, x="Day", y="Uploads", color="status", title="Uploads per day by status",
+                         markers=True, labels={"status": "Status"},
+                         color_discrete_map={"PROCESSED": T["success"], "VALIDATED": T["accent"],
+                                             "REJECTED": T["critical"], "FAILED": T["warning"]})
+        figure.update_traces(line_width=1.75, marker_size=6)
+        figure.update_layout(xaxis_title=None)
+        theme.daily_axis(figure, trend["Day"])
         theme.chart(figure, height=300, key="adm_uploads")
     if data:
         ui.table(data["uploads"], {"created_at": "Uploaded", "vehicle_id": "Vehicle", "original_filename": "File",
@@ -378,15 +390,14 @@ def models() -> None:
     if data is None:
         return
     models_ = data["models"]
-    ui.cards([("Models loadable", f"{sum(m['ok'] for m in models_)} / {len(models_)}", None, "🧠",
-               T["success"] if data["all_loadable"] else T["critical"]),
-              ("Registered", sum(1 for m in models_ if m["registered"]), "in ml_model", "🗂️", T["accent2"]),
-              ("Predictions made", sum(m.get("predictions_made") or 0 for m in models_), None, "📈")])
+    ui.cards([("Models loadable", f"{sum(m['ok'] for m in models_)} / {len(models_)}", None),
+              ("Registered", sum(1 for m in models_ if m["registered"]), "in ml_model"),
+              ("Predictions made", sum(m.get("predictions_made") or 0 for m in models_), None)])
     if data["all_loadable"]:
-        st.success("All six models load and match their expected features.", icon="✅")
+        st.success("All six models load and match their expected features.")
     else:
-        st.error("One or more models could not be loaded — predictions for that category will fail.", icon="⛔")
-    ui.table([{**m, "ok": "✔ Loaded" if m["ok"] else f"✖ {m['error']}"} for m in data["models"]],
+        st.error("One or more models could not be loaded — predictions for that category will fail.")
+    ui.table([{**m, "ok": "Loaded" if m["ok"] else f"{m['error']}"} for m in data["models"]],
              {"model": "Model", "ok": "Status", "type": "Estimator", "size_bytes": "File size (bytes)",
               "registered": "Registered", "version": "Version", "dataset": "Dataset",
               "predictions_made": "Predictions"})
@@ -399,18 +410,16 @@ def system_health() -> None:
     if data is None:
         return
     pg, mongo = data["postgresql"], data["mongodb"]
-    good = lambda ok: T["success"] if ok else T["critical"]  # noqa: E731
-    models_ok = data["models"]["loadable"] == data["models"]["expected"]
-    ui.cards([("PostgreSQL", ("✔ " if pg["ok"] else "✖ ") + pg["status"], None, "🐘", good(pg["ok"])),
-              ("MongoDB", ("✔ " if mongo["ok"] else "✖ ") + mongo["status"], None, "🍃", good(mongo["ok"])),
-              ("Models", f"{data['models']['loadable']} / {data['models']['expected']}", "loadable", "🧠", good(models_ok)),
-              ("Upload storage", "✔ writable" if data["upload_storage"]["writable"] else "✖ not writable",
-               data["upload_storage"]["location"], "📦", good(data["upload_storage"]["writable"]))])
-    ui.section("Database migrations", icon="🧱")
+    ui.cards([("PostgreSQL", "Available" if pg["ok"] else "Unavailable", pg["status"]),
+              ("MongoDB", "Available" if mongo["ok"] else "Unavailable", mongo["status"]),
+              ("Models", f"{data['models']['loadable']} / {data['models']['expected']}", "loadable"),
+              ("Upload storage", "writable" if data["upload_storage"]["writable"] else "not writable",
+               data["upload_storage"]["location"])])
+    ui.section("Database migrations")
     ui.table(data.get("migrations") or [], {"version": "Migration", "state": "State"},
              empty="Migration status unavailable.")
     c = data["notification_channels"]
-    st.markdown(f"**Notification delivery:** in-app ✔ · email: {c['email']} · SMS: {c['sms']}")
+    st.markdown(f"**Notification delivery:** in-app active · email: {c['email']} · SMS: {c['sms']}")
     t = data["risk_thresholds"]
     st.markdown(f"**Risk thresholds:** Moderate ≥ {t['moderate']} · High ≥ {t['high']} · Critical ≥ {t['critical']} · "
                 f"health model weight {data['health_model_weight']}")

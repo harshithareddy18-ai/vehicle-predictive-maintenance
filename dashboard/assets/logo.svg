@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="320" height="64" viewBox="0 0 320 64" role="img" aria-label="Vehicle Predictive Maintenance">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#6366F1"/></linearGradient></defs>
-  <rect x="2" y="6" width="52" height="52" rx="14" fill="url(#g)"/>
-  <path d="M14 40 L22 24 L30 36 L36 28 L44 40" fill="none" stroke="#04101F" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="44" cy="20" r="4" fill="#04101F"/>
-  <text x="66" y="30" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">Vehicle Predictive</text>
-  <text x="66" y="51" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#94A3B8">Maintenance</text>
+  <rect x="4" y="10" width="44" height="44" rx="8" fill="#3B82F6"/>
+  <path d="M13 39 L20 26 L27 36 L33 29 L39 39" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="62" y="31" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#E8EDF3">Vehicle Predictive</text>
+  <text x="62" y="51" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="400" fill="#98A6B5">Maintenance</text>
 </svg>

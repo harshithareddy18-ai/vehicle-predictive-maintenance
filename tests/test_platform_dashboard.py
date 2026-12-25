@@ -60,11 +60,17 @@ def test_login_page_renders_branding_and_options():
     at = AppTest.from_file(APP, default_timeout=120).run()
     assert not at.exception
     page = texts(at)
-    assert "Vehicle Predictive Maintenance" in page and "Predict. Monitor. Maintain." in page
+    assert "Vehicle Predictive" in page and "Maintenance" in page and "Welcome back" in page
     assert [e.label for e in at.expander] == ["Forgot password?"]
-    assert [t.label for t in at.tabs] == ["🔐 Sign in", "🚗 New owner account"]
-    assert any(b.label == "Create owner account" for b in at.button)
+    assert [b.label for b in at.button][:2] == ["Sign in", "Request a reset"]
     assert at.text_input[1].proto.type == at.text_input[1].proto.PASSWORD  # rendered with a show/hide toggle
+    # Owner registration is one click away and still uses the existing form.
+    at = next(b for b in at.button if b.label == "Create an account").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(b.label == "Create owner account" for b in at.button)
+    assert [t.label for t in at.text_input][:2] == ["Full name", "Email address"]
+    at = next(b for b in at.button if b.label == "Back to sign in").click().run()
+    assert any(b.label == "Sign in" for b in at.button)
 
 
 def test_login_validation_and_invalid_credentials():
@@ -211,3 +217,39 @@ def test_admin_can_open_classic_analytics_inside_the_app():
     at = at.switch_page("classic_analytics.py").run()
     assert not at.exception, [e.value for e in at.exception]
     assert "Operations Overview" in texts(at)  # the classic pages, now behind Admin sign-in
+
+
+# ------------------------------------------------------------------ legacy predictions (NULL health)
+
+def card_value(page: str, label: str) -> str | None:
+    import re
+    match = re.search(re.escape(label) + r'</div><div class="v[^"]*">([^<]*)</div>', page)
+    return match.group(1) if match else None
+
+
+def test_overviews_separate_failure_risk_from_unassessed_health(client, admin, make_user, owner, register_vehicle,
+                                                                legacy_prediction):
+    m_headers, manager = make_user("FLEET_OPERATOR", "Legacy Manager")
+    o_headers, _ = owner
+    fleet = client.post("/admin/fleets", headers=admin, json={"name": f"Legacy fleet {manager['user_id']}"}).json()
+    client.put(f"/admin/fleets/{fleet['fleet_id']}/managers/{manager['user_id']}", headers=admin)
+    vehicle = register_vehicle(o_headers, "truck")
+    client.put(f"/admin/vehicles/{vehicle['vehicle_id']}/fleet", headers=admin, json={"fleet_id": fleet["fleet_id"]})
+    legacy_prediction(vehicle["vehicle_id"], 0.0049)
+
+    at = view("fleet", "overview", session_for(client, manager["email"], PASSWORD))
+    assert not at.exception, [e.value for e in at.exception]
+    page = texts(at)
+    assert card_value(page, "Low failure risk") == "1"
+    assert card_value(page, "Health not assessed") == "1"
+    assert card_value(page, "Good health") == "0"
+    assert card_value(page, "Average health score") == "Not assessed"
+    assert ">Healthy<" not in page and "Healthy vehicles" not in page
+
+    at = view("admin", "overview", session_for(client, ADMIN_EMAIL, ADMIN_PASSWORD))
+    assert not at.exception, [e.value for e in at.exception]
+    page = texts(at)
+    assert "Healthy vehicles" not in page
+    assert card_value(page, "Low failure risk") is not None
+    assert card_value(page, "Health not assessed") is not None
+    assert "derived from legacy scores" in page            # legacy vehicles are called out, not hidden

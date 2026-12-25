@@ -62,8 +62,8 @@ def test_dashboard_pages_render_when_databases_are_down(page):
     at = run_page(page)
     assert not at.exception, [e.value for e in at.exception]
     text = all_text(at)
-    assert "POSTGRESQL OFFLINE" in text
-    assert "MONGODB OFFLINE" in text
+    assert "PostgreSQL offline" in text
+    assert "MongoDB offline" in text
     assert "PostgreSQL is unavailable" in text
 
 
@@ -82,5 +82,5 @@ def test_dashboard_pages_with_live_databases(page):
     assert not at.exception, [e.value for e in at.exception]
     assert not at.error, [e.value for e in at.error]
     text = all_text(at)
-    assert "POSTGRESQL CONNECTED" in text and "MONGODB CONNECTED" in text
+    assert "PostgreSQL connected" in text and "MongoDB connected" in text
     assert "UNAVAILABLE" not in text

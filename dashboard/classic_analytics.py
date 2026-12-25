@@ -55,7 +55,7 @@ FAILED_SOURCES = set()
 
 st.set_page_config(
     page_title="Fleet Intelligence | Predictive Maintenance",
-    page_icon="◆",
+    page_icon=str(__import__("pathlib").Path(__file__).resolve().parent / "assets" / "icon.svg"),
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -76,186 +76,33 @@ if _signed_in.get("role") != "ADMIN":
 
 st.markdown("""
 <style>
-
-    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
-    }
-
-    .stApp {
-        background: #090D18;
-        color: #F8FAFC;
-    }
-
-    [data-testid="stSidebar"] {
-        background: #0B1220;
-        border-right: 1px solid #263449;
-    }
-
-    [data-testid="stSidebar"] * {
-        color: #CBD5E1;
-    }
-
-    .block-container {
-        padding-top: 4.25rem;
-        padding-bottom: 3rem;
-        max-width: 1600px;
-    }
-
-    h1, h2, h3, h4 {
-        color: #F8FAFC !important;
-        font-weight: 700 !important;
-        letter-spacing: -0.5px;
-    }
-
-    .eyebrow {
-        color: #38BDF8;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-        margin-bottom: 12px;
-    }
-
-    .page-subtitle {
-        color: #94A3B8;
-        font-size: 13px;
-        margin-top: -8px;
-        margin-bottom: 25px;
-    }
-
-    .section-label {
-        color: #94A3B8;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 11px;
-        letter-spacing: 1.8px;
-        font-weight: 600;
-        margin-top: 18px;
-        margin-bottom: 14px;
-    }
-
-    .metric-card {
-        background: linear-gradient(180deg, #1A2638, #141D2D);
-        border-radius: 14px;
-        border: 1px solid #263449;
-        padding: 20px;
-        min-height: 125px;
-        margin-bottom: 12px;
-    }
-
-    .metric-label {
-        color: #94A3B8;
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 10px;
-        letter-spacing: 1.3px;
-        text-transform: uppercase;
-        font-weight: 600;
-    }
-
-    .metric-value {
-        color: #F8FAFC;
-        font-size: 30px;
-        font-weight: 700;
-        margin-top: 12px;
-        line-height: 1.1;
-    }
-
-    .metric-note {
-        color: #64748B;
-        font-size: 11px;
-        margin-top: 9px;
-    }
-
-    .panel {
-        background: #141D2D;
-        border-radius: 14px;
-        border: 1px solid #263449;
-        padding: 18px;
-        margin-bottom: 15px;
-    }
-
-    .status-good {
-        color: #22C55E;
-        font-weight: 700;
-    }
-
-    .status-warning {
-        color: #F59E0B;
-        font-weight: 700;
-    }
-
-    .status-danger {
-        color: #EF4444;
-        font-weight: 700;
-    }
-
-    .system-name {
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 11px;
-        color: #94A3B8;
-        letter-spacing: 1px;
-    }
-
-    .system-value {
-        font-size: 17px;
-        font-weight: 700;
-        margin-top: 9px;
-    }
-
-    div[data-testid="stDataFrame"] {
-        border: 1px solid #263449;
-    }
-
-    div[data-testid="stMetric"] {
-        background: #141D2D;
-        border: 1px solid #263449;
-        padding: 15px;
-    }
-
-    .stButton button {
-        background: #1A2638;
-        color: #F8FAFC;
-        border: 1px solid #263449;
-        border-radius: 3px;
-    }
-
-    .stButton button:hover {
-        background: #22314A;
-        border-color: #38BDF8;
-        color: white;
-    }
-
-
-    hr {
-        border-color: #263449;
-    }
-
-    .sidebar-brand {
-        font-family: 'IBM Plex Mono', monospace;
-        font-size: 11px;
-        color: #94A3B8;
-        letter-spacing: 2px;
-        margin-bottom: 12px;
-    }
-
-    .sidebar-title {
-        font-size: 20px;
-        font-weight: 800;
-        color: #F8FAFC;
-        margin-bottom: 25px;
-    }
-
-    .sidebar-footer {
-        border-top: 1px solid #263449;
-        margin-top: 35px;
-        padding-top: 20px;
-        color: #64748B;
-        font-size: 11px;
-        line-height: 1.8;
-    }
-
+    /* Same flat design system as dashboard/theme.py: no monospace labels, no heavy weights. */
+    [data-testid="stSidebar"] { background: #10161F; border-right: 1px solid #293543; }
+    .block-container { padding-top: 4.25rem; padding-bottom: 3rem; max-width: 1360px; }
+    h1, h2, h3, h4 { color: #E8EDF3 !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+    h1 { font-size: 1.5rem !important; }
+    h2, h3 { font-size: 1.05rem !important; }
+    .eyebrow { color: #6B7785; font-size: .75rem; font-weight: 500; margin-bottom: .2rem; }
+    .page-subtitle { color: #98A6B5; font-size: .9rem; margin-top: -8px; margin-bottom: 20px; }
+    .section-label { color: #E8EDF3; font-size: .95rem; font-weight: 600; margin: 18px 0 10px; }
+    .metric-card { background: #151D27; border-radius: 8px; border: 1px solid #293543; padding: 12px 16px;
+        min-height: 0; margin-bottom: 12px; }
+    .metric-label { color: #98A6B5; font-size: .78rem; }
+    .metric-value { color: #E8EDF3; font-size: 1.45rem; font-weight: 600; margin-top: .2rem; line-height: 1.25; }
+    .metric-note { color: #6B7785; font-size: .75rem; margin-top: .1rem; }
+    .panel { background: #151D27; border-radius: 8px; border: 1px solid #293543; padding: 14px 16px; margin-bottom: 12px; }
+    .status-good { color: #22A06B; font-weight: 600; }
+    .status-warning { color: #D69E36; font-weight: 600; }
+    .status-danger { color: #D9534F; font-weight: 600; }
+    .system-name { font-size: .78rem; color: #98A6B5; }
+    .system-value { font-size: 1rem; font-weight: 600; margin-top: .3rem; }
+    div[data-testid="stDataFrame"] { border: 1px solid #293543; border-radius: 6px; }
+    div[data-testid="stMetric"] { background: #151D27; border: 1px solid #293543; border-radius: 8px; padding: 10px 14px; }
+    hr { border-color: #293543; }
+    .sidebar-brand { font-size: .7rem; color: #6B7785; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+    .sidebar-title { font-size: .95rem; font-weight: 600; color: #E8EDF3; margin-bottom: 14px; }
+    .sidebar-footer { border-top: 1px solid #293543; margin-top: 24px; padding-top: 14px; color: #6B7785;
+        font-size: .75rem; line-height: 1.7; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -568,7 +415,7 @@ with st.sidebar:
     )
 
     st.markdown(
-        '<div class="sidebar-title">◆ OPERATIONS</div>',
+        '<div class="sidebar-title">Operations</div>',
         unsafe_allow_html=True
     )
 
@@ -595,29 +442,29 @@ with st.sidebar:
     mongo_ok = check_mongodb()
 
     st.markdown(
-        '<div class="section-label">SYSTEM STATUS</div>',
+        '<div class="section-label">System status</div>',
         unsafe_allow_html=True
     )
 
     if postgres_ok:
         st.markdown(
-            '<span class="status-good">● POSTGRESQL CONNECTED</span>',
+            '<span class="status-good">PostgreSQL connected</span>',
             unsafe_allow_html=True
         )
     else:
         st.markdown(
-            '<span class="status-danger">● POSTGRESQL OFFLINE</span>',
+            '<span class="status-danger">PostgreSQL offline</span>',
             unsafe_allow_html=True
         )
 
     if mongo_ok:
         st.markdown(
-            '<span class="status-good">● MONGODB CONNECTED</span>',
+            '<span class="status-good">MongoDB connected</span>',
             unsafe_allow_html=True
         )
     else:
         st.markdown(
-            '<span class="status-danger">● MONGODB OFFLINE</span>',
+            '<span class="status-danger">MongoDB offline</span>',
             unsafe_allow_html=True
         )
 
@@ -661,7 +508,7 @@ else:
         "PostgreSQL is unavailable, so fleet, prediction, maintenance and "
         "model data cannot be shown. Values marked UNAVAILABLE are not zero; "
         "they could not be read. Start the database with `docker compose up -d` "
-        "and press ↻ Refresh."
+        "and press Refresh data."
         + (f" Configuration problem: {POSTGRES_CONFIG_ERROR}" if POSTGRES_CONFIG_ERROR else "")
     )
 
@@ -704,14 +551,14 @@ if page == "Operations Overview":
         "Fleet health, predictive intelligence and maintenance monitoring"
     )
 
-    if st.button("↻ Refresh data"):
+    if st.button("Refresh data"):
         st.cache_data.clear()
         st.rerun()
 
     st.divider()
 
     st.markdown(
-        '<div class="section-label">FLEET PERFORMANCE INDICATORS</div>',
+        '<div class="section-label">Fleet performance indicators</div>',
         unsafe_allow_html=True
     )
 
@@ -779,18 +626,18 @@ if page == "Operations Overview":
             )
 
             fig.update_traces(
-                line=dict(color="#38BDF8", width=3),
+                line=dict(color="#3B82F6", width=3),
                 marker=dict(size=7)
             )
 
             fig.update_layout(
                 height=320,
-                paper_bgcolor="#141D2D",
-                plot_bgcolor="#141D2D",
-                font_color="#CBD5E1",
+                paper_bgcolor="#151D27",
+                plot_bgcolor="#151D27",
+                font_color="#98A6B5",
                 margin=dict(l=10, r=10, t=20, b=10),
                 xaxis=dict(showgrid=False),
-                yaxis=dict(gridcolor="#263449")
+                yaxis=dict(gridcolor="#293543")
             )
 
             st.plotly_chart(fig, use_container_width=True)
@@ -947,7 +794,7 @@ elif page == "Fleet Registry":
             filtered = filtered[mask]
 
         st.markdown(
-            '<div class="section-label">ASSET DISTRIBUTION</div>',
+            '<div class="section-label">Asset distribution</div>',
             unsafe_allow_html=True
         )
 
@@ -1217,7 +1064,7 @@ elif page == "Vehicle Diagnostics":
                 title={"text": "Predicted failure probability"},
                 gauge={
                     "axis": {"range": [0, 100]},
-                    "bar": {"color": "#38BDF8"},
+                    "bar": {"color": "#3B82F6"},
                     "steps": [
                         {"range": [0, 40], "color": "#214a3c"},
                         {"range": [40, 70], "color": "#51452c"},
@@ -1234,8 +1081,8 @@ elif page == "Vehicle Diagnostics":
 
         fig.update_layout(
             height=330,
-            paper_bgcolor="#090D18",
-            font_color="#F8FAFC",
+            paper_bgcolor="#0B0F14",
+            font_color="#E8EDF3",
             margin=dict(l=35, r=35, t=50, b=10)
         )
 
@@ -1370,16 +1217,16 @@ elif page == "Failure Intelligence":
                     y="Count"
                 )
 
-                fig.update_traces(marker_color="#38BDF8")
+                fig.update_traces(marker_color="#3B82F6")
 
                 fig.update_layout(
                     height=330,
-                    paper_bgcolor="#141D2D",
-                    plot_bgcolor="#141D2D",
-                    font_color="#CBD5E1",
+                    paper_bgcolor="#151D27",
+                    plot_bgcolor="#151D27",
+                    font_color="#98A6B5",
                     margin=dict(l=10, r=10, t=20, b=10),
                     xaxis=dict(showgrid=False),
-                    yaxis=dict(gridcolor="#263449")
+                    yaxis=dict(gridcolor="#293543")
                 )
 
                 st.plotly_chart(fig, use_container_width=True)
@@ -1405,19 +1252,26 @@ elif page == "Failure Intelligence":
 
             severity.columns = ["Severity", "Count"]
 
-            fig = px.pie(
+            severity = severity.sort_values("Count")
+            fig = px.bar(
                 severity,
-                names="Severity",
-                values="Count",
-                hole=0.55
+                x="Count",
+                y="Severity",
+                orientation="h",
+                text="Count"
             )
+            fig.update_traces(marker_color="#3B82F6", textposition="outside", cliponaxis=False)
 
             fig.update_layout(
                 height=330,
-                paper_bgcolor="#141D2D",
-                font_color="#CBD5E1",
-                margin=dict(l=10, r=10, t=20, b=10)
+                paper_bgcolor="#151D27",
+                plot_bgcolor="#151D27",
+                font_color="#98A6B5",
+                xaxis_title=None,
+                yaxis_title=None,
+                margin=dict(l=10, r=30, t=20, b=10)
             )
+            fig.update_xaxes(showgrid=False, showticklabels=False)
 
             st.plotly_chart(fig, use_container_width=True)
 
@@ -1520,16 +1374,16 @@ elif page == "Maintenance Control":
                 y="Records"
             )
 
-            fig.update_traces(marker_color="#6366F1")
+            fig.update_traces(marker_color="#7C8BA1")
 
             fig.update_layout(
                 height=320,
-                paper_bgcolor="#141D2D",
-                plot_bgcolor="#141D2D",
-                font_color="#CBD5E1",
+                paper_bgcolor="#151D27",
+                plot_bgcolor="#151D27",
+                font_color="#98A6B5",
                 margin=dict(l=10, r=10, t=20, b=10),
                 xaxis=dict(showgrid=False),
-                yaxis=dict(gridcolor="#263449")
+                yaxis=dict(gridcolor="#293543")
             )
 
             st.plotly_chart(fig, use_container_width=True)
@@ -1629,16 +1483,16 @@ elif page == "Model Analytics":
             y="Predictions"
         )
 
-        fig.update_traces(marker_color="#38BDF8")
+        fig.update_traces(marker_color="#3B82F6")
 
         fig.update_layout(
             height=330,
-            paper_bgcolor="#141D2D",
-            plot_bgcolor="#141D2D",
-            font_color="#CBD5E1",
+            paper_bgcolor="#151D27",
+            plot_bgcolor="#151D27",
+            font_color="#98A6B5",
             margin=dict(l=10, r=10, t=20, b=10),
             xaxis=dict(showgrid=False),
-            yaxis=dict(gridcolor="#263449")
+            yaxis=dict(gridcolor="#293543")
         )
 
         st.plotly_chart(fig, use_container_width=True)
@@ -1717,14 +1571,12 @@ st.markdown(
     <div style="
         display:flex;
         justify-content:space-between;
-        color:#778691;
-        font-family:'IBM Plex Mono', monospace;
-        font-size:10px;
-        letter-spacing:1px;
+        color:#6B7785;
+        font-size:12px;
         padding-top:8px;
     ">
-        <span>FLEET INTELLIGENCE SYSTEM</span>
-        <span>VEHICLE PREDICTIVE MAINTENANCE · VERSION 1.0.0</span>
+        <span>Fleet intelligence system</span>
+        <span>Vehicle Predictive Maintenance · version 1.0.0</span>
     </div>
     """,
     unsafe_allow_html=True
